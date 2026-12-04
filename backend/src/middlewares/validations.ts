@@ -62,7 +62,10 @@ export const validatePaginationQuery = celebrate({
     query: Joi.object()
         .keys({
             page: Joi.number().integer().min(1).max(1000),
-            limit: Joi.number().integer().min(1).max(100),
+            limit: Joi.number()
+                .integer()
+                .min(1)
+                .max(Number.MAX_SAFE_INTEGER),
         })
         .unknown(true),
 })

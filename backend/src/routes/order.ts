@@ -19,7 +19,13 @@ import { Role } from '../models/user'
 const orderRouter = Router()
 
 orderRouter.post('/', auth, validateOrderBody, createOrder)
-orderRouter.get('/all', auth, validatePaginationQuery, getOrders)
+orderRouter.get(
+    '/all',
+    auth,
+    roleGuardMiddleware(Role.Admin),
+    validatePaginationQuery,
+    getOrders
+)
 orderRouter.get('/all/me', auth, validatePaginationQuery, getOrdersCurrentUser)
 orderRouter.get(
     '/:orderNumber',
