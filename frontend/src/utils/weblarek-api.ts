@@ -87,7 +87,7 @@ class Api {
         }
 
         if (!this.csrfTokenRequest) {
-            this.csrfTokenRequest = fetch(`${this.baseUrl}/auth/csrf`, {
+            this.csrfTokenRequest = fetch(`${this.baseUrl}/auth/csrf-token`, {
                 ...this.options,
                 method: 'GET',
                 credentials: 'include',
