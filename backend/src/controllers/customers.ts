@@ -1,10 +1,11 @@
 import { NextFunction, Request, Response } from 'express'
 import { FilterQuery } from 'mongoose'
+import BadRequestError from '../errors/bad-request-error'
 import NotFoundError from '../errors/not-found-error'
 import Order from '../models/order'
 import User, { IUser } from '../models/user'
+import escapeRegExp from '../utils/escapeRegExp'
 
-// TODO: Добавить guard admin
 // eslint-disable-next-line max-len
 // Get GET /customers?page=2&limit=5&sort=totalAmount&order=desc&registrationDateFrom=2023-01-01&registrationDateTo=2023-12-31&lastOrderDateFrom=2023-01-01&lastOrderDateTo=2023-12-31&totalAmountFrom=100&totalAmountTo=1000&orderCountFrom=1&orderCountTo=10
 export const getCustomers = async (
@@ -92,7 +93,17 @@ export const getCustomers = async (
         }
 
         if (search) {
-            const searchRegex = new RegExp(search as string, 'i')
+            if (typeof search !== 'string') {
+                return next(
+                    new BadRequestError('Параметр search должен быть строкой')
+                )
+            }
+            if (search.length > 100) {
+                return next(
+                    new BadRequestError('Параметр search слишком длинный')
+                )
+            }
+            const searchRegex = new RegExp(escapeRegExp(search), 'i')
             const orders = await Order.find(
                 {
                     $or: [{ deliveryAddress: searchRegex }],
@@ -110,8 +121,23 @@ export const getCustomers = async (
 
         const sort: { [key: string]: any } = {}
 
+        const allowedSortFields = new Set([
+            'createdAt',
+            'lastOrderDate',
+            'totalAmount',
+            'orderCount',
+            'name',
+        ])
         if (sortField && sortOrder) {
-            sort[sortField as string] = sortOrder === 'desc' ? -1 : 1
+            if (
+                typeof sortField !== 'string' ||
+                !allowedSortFields.has(sortField)
+            ) {
+                return next(
+                    new BadRequestError('Недопустимое поле сортировки')
+                )
+            }
+            sort[sortField] = sortOrder === 'desc' ? -1 : 1
         }
 
         const options = {
@@ -153,7 +179,6 @@ export const getCustomers = async (
     }
 }
 
-// TODO: Добавить guard admin
 // Get /customers/:id
 export const getCustomerById = async (
     req: Request,
@@ -171,7 +196,6 @@ export const getCustomerById = async (
     }
 }
 
-// TODO: Добавить guard admin
 // Patch /customers/:id
 export const updateCustomer = async (
     req: Request,
@@ -179,11 +203,13 @@ export const updateCustomer = async (
     next: NextFunction
 ) => {
     try {
+        const { name, email, phone } = req.body
         const updatedUser = await User.findByIdAndUpdate(
             req.params.id,
-            req.body,
+            { $set: { name, email, phone } },
             {
                 new: true,
+                runValidators: true,
             }
         )
             .orFail(
@@ -199,7 +225,6 @@ export const updateCustomer = async (
     }
 }
 
-// TODO: Добавить guard admin
 // Delete /customers/:id
 export const deleteCustomer = async (
     req: Request,

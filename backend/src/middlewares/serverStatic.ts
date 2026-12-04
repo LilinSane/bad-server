@@ -3,21 +3,54 @@ import fs from 'fs'
 import path from 'path'
 
 export default function serveStatic(baseDir: string) {
-    return (req: Request, res: Response, next: NextFunction) => {
-        // Определяем полный путь к запрашиваемому файлу
-        const filePath = path.join(baseDir, req.path)
+    const resolvedBaseDir = path.resolve(baseDir)
 
-        // Проверяем, существует ли файл
-        fs.access(filePath, fs.constants.F_OK, (err) => {
-            if (err) {
-                // Файл не существует отдаем дальше мидлварам
-                return next()
+    return (req: Request, res: Response, next: NextFunction) => {
+        let requestPath: string
+        try {
+            requestPath = decodeURIComponent(req.path).replace(/[\\/]/g, path.sep)
+        } catch {
+            return next()
+        }
+
+        const filePath = path.resolve(
+            resolvedBaseDir,
+            `.${path.sep}${requestPath}`
+        )
+        const relativePath = path.relative(resolvedBaseDir, filePath)
+
+        if (
+            relativePath === '..' ||
+            relativePath.startsWith(`..${path.sep}`) ||
+            path.isAbsolute(relativePath)
+        ) {
+            return next()
+        }
+
+        fs.realpath(resolvedBaseDir, (baseError, realBaseDir) => {
+            if (baseError) {
+                return next(baseError)
             }
-            // Файл существует, отправляем его клиенту
-            return res.sendFile(filePath, (err) => {
-                if (err) {
-                    next(err)
+
+            fs.realpath(filePath, (fileError, realFilePath) => {
+                if (fileError) {
+                    return next()
                 }
+
+                const realRelativePath = path.relative(realBaseDir, realFilePath)
+                if (
+                    realRelativePath === '..' ||
+                    realRelativePath.startsWith(`..${path.sep}`) ||
+                    path.isAbsolute(realRelativePath)
+                ) {
+                    return next()
+                }
+
+                return res.sendFile(realFilePath, (err) => {
+                    if (err) {
+                        next(err)
+                    }
+                })
             })
         })
     }

@@ -4,6 +4,7 @@ import {
     customersActions,
     customersSelector,
 } from '../../services/slice/customers'
+import { FiltersCustomers } from '../../services/slice/customers/type'
 import { fetchCustomersWithFilters } from '../../services/slice/customers/thunk'
 import { AppRoute } from '../../utils/constants'
 import Filter from '../filter'
@@ -18,15 +19,52 @@ export default function AdminFilterCustomers() {
     const filterCustomersOption = useSelector(
         customersSelector.selectFilterOption
     )
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const handleFilter = (filters: Record<string, unknown>) => {
+        const customerFilters: Partial<FiltersCustomers> = {}
+        const dateFields = [
+            'registrationDateFrom',
+            'registrationDateTo',
+            'lastOrderDateFrom',
+            'lastOrderDateTo',
+        ] as const
+        dateFields.forEach((field) => {
+            const value = filters[field]
+            if (typeof value === 'string') {
+                customerFilters[field] = value
+            }
+        })
 
-    const handleFilter = (filters: Record<string, any>) => {
-        dispatch(updateFilter({ ...filters }))
+        const numberFields = [
+            'totalAmountFrom',
+            'totalAmountTo',
+            'orderCountFrom',
+            'orderCountTo',
+        ] as const
+        numberFields.forEach((field) => {
+            const value = filters[field]
+            if (typeof value === 'number') {
+                customerFilters[field] = value
+            } else if (typeof value === 'string' && value !== '') {
+                customerFilters[field] = Number(value)
+            }
+        })
+        dispatch(updateFilter(customerFilters))
+
         const queryParams: { [key: string]: string } = {}
         Object.entries(filters).forEach(([key, value]) => {
             if (value) {
-                queryParams[key] =
-                    typeof value === 'object' ? value.value : value.toString()
+                const filterValue =
+                    typeof value === 'object' &&
+                    value !== null &&
+                    'value' in value
+                        ? value.value
+                        : value
+                if (
+                    typeof filterValue === 'string' ||
+                    typeof filterValue === 'number'
+                ) {
+                    queryParams[key] = filterValue.toString()
+                }
             }
         })
         setSearchParams(queryParams)
