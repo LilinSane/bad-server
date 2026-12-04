@@ -5,8 +5,9 @@ import 'dotenv/config'
 import express, { json, urlencoded } from 'express'
 import mongoose from 'mongoose'
 import path from 'path'
-import { DB_ADDRESS } from './config'
+import { DB_ADDRESS, ORIGIN_ALLOW } from './config'
 import errorHandler from './middlewares/error-handler'
+import { csrfProtection } from './middlewares/csrf'
 import serveStatic from './middlewares/serverStatic'
 import routes from './routes'
 
@@ -15,16 +16,18 @@ const app = express()
 
 app.use(cookieParser())
 
-app.use(cors())
+const corsOptions = { origin: ORIGIN_ALLOW, credentials: true }
+app.use(cors(corsOptions))
 // app.use(cors({ origin: ORIGIN_ALLOW, credentials: true }));
 // app.use(express.static(path.join(__dirname, 'public')));
 
 app.use(serveStatic(path.join(__dirname, 'public')))
 
-app.use(urlencoded({ extended: true }))
-app.use(json())
+app.use(urlencoded({ extended: true, limit: '64kb', parameterLimit: 100 }))
+app.use(json({ limit: '64kb' }))
 
-app.options('*', cors())
+app.options('*', cors(corsOptions))
+app.use(csrfProtection)
 app.use(routes)
 app.use(errors())
 app.use(errorHandler)

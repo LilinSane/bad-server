@@ -1,7 +1,8 @@
 import { Request, Express } from 'express'
-import multer, { FileFilterCallback } from 'multer'
+import { randomUUID } from 'crypto'
 import { mkdirSync } from 'fs'
-import { join } from 'path'
+import { extname, join } from 'path'
+import multer, { FileFilterCallback } from 'multer'
 
 type DestinationCallback = (error: Error | null, destination: string) => void
 type FileNameCallback = (error: Error | null, filename: string) => void
@@ -29,7 +30,7 @@ const storage = multer.diskStorage({
         file: Express.Multer.File,
         cb: FileNameCallback
     ) => {
-        cb(null, file.originalname)
+        cb(null, `${randomUUID()}${extname(file.originalname).toLowerCase()}`)
     },
 })
 
@@ -46,11 +47,20 @@ const fileFilter = (
     file: Express.Multer.File,
     cb: FileFilterCallback
 ) => {
-    if (!types.includes(file.mimetype)) {
+    if (!types.includes(file.mimetype) || file.originalname.length > 255) {
         return cb(null, false)
     }
 
     return cb(null, true)
 }
 
-export default multer({ storage, fileFilter })
+export default multer({
+    storage,
+    fileFilter,
+    limits: {
+        fileSize: 5 * 1024 * 1024,
+        files: 1,
+        fields: 10,
+        fieldSize: 16 * 1024,
+    },
+})
