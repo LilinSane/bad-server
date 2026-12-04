@@ -3,7 +3,7 @@ import { NextFunction, Request, Response } from 'express'
 import { REFRESH_TOKEN } from '../config'
 import ForbiddenError from '../errors/forbidden-error'
 
-const COOKIE_NAME = 'csrfToken'
+const COOKIE_NAME = '_csrf'
 const TOKEN_TTL_MS = 60 * 60 * 1000
 
 const createToken = () => {
